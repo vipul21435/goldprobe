@@ -64,11 +64,12 @@ def simulate(
     random from the gold pool (so repeats happen), and otherwise the next of
     the annotator's own random selection of ordinary items. Ordinary
     accuracies are drawn from a beta distribution with the given mean and
-    strength. A wrong answer goes to the item's "confusable" label seven times
-    in ten. A spotter is 97 per cent accurate on gold items and 60 per cent on
-    ordinary ones. A leaked item is a hard one that nearly everyone gets right
-    once it has been shown ``leak_after`` times. With probability ``memory`` an
-    annotator who has seen a gold item before repeats its recorded answer.
+    strength. A wrong answer is the item's "confusable" label with probability
+    0.7 and any wrong label at random otherwise. A spotter is 97 per cent
+    accurate on gold items and 60 per cent on ordinary ones. A leaked item is a
+    hard one that nearly everyone gets right once it has been shown
+    ``leak_after`` times. With probability ``memory`` an annotator who has seen
+    a gold item before repeats its recorded answer.
     """
     if len(labels) < 2:
         raise ValueError("at least two labels are needed")

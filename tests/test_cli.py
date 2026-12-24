@@ -258,3 +258,22 @@ def test_bundled_examples_match_the_simulator_and_load(tmp_path, capsys):
     assert code == 0
     assert [(row["annotator"], row["correct"], row["n"]) for row in payload["annotators"]] == [
         ("ann", 2, 2), ("bob", 2, 3), ("cy", 2, 2)]
+
+
+def test_skipped_rows_are_mentioned_by_monitor_and_exposure(tmp_path, capsys):
+    path = tmp_path / "gaps.csv"
+    rows = ["annotator,item,label,gold", "ann,g1,A,A", "ann,g2,,A", "bob,g1,B,A"]
+    path.write_text("\n".join(rows) + "\n")
+    for command in (["monitor", path, "--p0", 0.9, "--p1", 0.6], ["exposure", path]):
+        code, text, _ = run(capsys, *command)
+        assert code == 0 and "1 rows with an empty label were left out." in text
+
+
+def test_plan_table_leaves_out_powers_beyond_the_limit(capsys):
+    code, text, _ = run(capsys, "plan", "--p0", 0.9, "--p1", 0.75, "--power", 0.8, "--max-n", 60,
+                        "--format", "json")
+    payload = json.loads(text)
+    assert code == 0 and payload["plan"]["n"] == 40
+    assert [row["target_power"] for row in payload["by_power"]] == [0.8, 0.9]
+    code, text, _ = run(capsys, "plan", "--p0", 0.9, "--p1", 0.2)
+    assert code == 0 and "Power holds for every n from" in text
