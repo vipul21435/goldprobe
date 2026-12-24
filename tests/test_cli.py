@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -244,3 +245,16 @@ def test_version_and_module_entry_point():
     result = subprocess.run([sys.executable, "-m", "goldprobe", "plan", "--p0", "0.9", "--p1",
                              "0.6", "--power", "0.8"], capture_output=True, text=True, check=False)
     assert result.returncode == 0 and "Fixed test: show each annotator" in result.stdout
+
+
+def test_bundled_examples_match_the_simulator_and_load(tmp_path, capsys):
+    examples = Path(__file__).resolve().parent.parent / "examples"
+    fresh = tmp_path / "judgements.csv"
+    assert main(["simulate", "--seed", "3", "--out", str(fresh)]) == 0
+    capsys.readouterr()
+    assert fresh.read_text() == (examples / "judgements.csv").read_text()
+    code, text, _ = run(capsys, "score", examples / "tiny.jsonl", "--format", "json")
+    payload = json.loads(text)
+    assert code == 0
+    assert [(row["annotator"], row["correct"], row["n"]) for row in payload["annotators"]] == [
+        ("ann", 2, 2), ("bob", 2, 3), ("cy", 2, 2)]

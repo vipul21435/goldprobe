@@ -5,72 +5,83 @@ Run from the repository root:
     python examples/recovery.py 200
 
 Each seed's default simulation is scored (threshold 0.85) and checked for
-exposure, and the findings are compared with what was planted.
+exposure, and the findings are compared with what was planted. The last
+column is the share of a run's flags that are false, averaged over the runs
+(a run without flags counts as zero). A flagged annotator counts as false
+when the accuracy drawn for them is at least the threshold, a flagged item
+when it is not the leaked one, and a flagged gap when the annotator is
+neither a spotter nor weak (remembered repeats give weak annotators a real gap).
 """
 
 from __future__ import annotations
 
 import sys
+from collections import Counter
 
 from goldprobe import exposure, from_rows, score, simulate
 
+THRESHOLD = 0.85
+
 
 def main(seeds: int) -> None:
-    tally = {key: 0 for key in (
-        "weak", "weak_first", "weak_total", "clean", "clean_first", "clean_total",
-        "wrong", "wrong_total", "suspect_other", "leak", "leak_total", "trend_other",
-        "spotter", "spotter_total", "gap_weak", "gap_other", "repeat",
-    )}
+    t: Counter[str] = Counter()
+    fdp: Counter[str] = Counter()  # false discovery proportion, summed over runs
     for seed in range(seeds):
         sim = simulate(seed=seed)
         data = from_rows(sim.rows)
         weak, spotters = set(sim.weak), set(sim.spotters)
+        able = {name for name, p in sim.accuracy.items() if p >= THRESHOLD}
 
-        scored = score(data, threshold=0.85)
-        flagged = {row.annotator for row in scored.flagged}
-        first = {row.annotator for row in score(data, threshold=0.85, first_only=True).flagged}
-        tally["weak"] += len(flagged & weak)
-        tally["weak_first"] += len(first & weak)
-        tally["weak_total"] += len(weak)
-        tally["clean"] += len(flagged - weak)
-        tally["clean_first"] += len(first - weak)
-        tally["clean_total"] += len(scored.annotators) - len(weak)
-        suspects = {row.item for row in scored.suspect_items}
-        tally["wrong"] += len(suspects & set(sim.wrong_gold))
-        tally["wrong_total"] += len(sim.wrong_gold)
-        tally["suspect_other"] += len(suspects - set(sim.wrong_gold))
+        for key, first_only in (("all", False), ("first", True)):
+            result = score(data, threshold=THRESHOLD, first_only=first_only)
+            flagged = {row.annotator for row in result.flagged}
+            t[f"weak_{key}"] += len(flagged & weak)
+            t[f"other_{key}"] += len(flagged - weak)
+            t[f"able_{key}"] += len((flagged - weak) & able)
+            fdp[f"score_{key}"] += len(flagged & able) / max(len(flagged), 1)
+            if not first_only:
+                suspects = {row.item for row in result.suspect_items}
+                t["wrong"] += len(suspects & set(sim.wrong_gold))
+                t["suspect_other"] += len(suspects - set(sim.wrong_gold))
+        t["weak_total"] += len(weak)
+        t["other_total"] += len(sim.accuracy) - len(weak)
+        t["wrong_total"] += len(sim.wrong_gold)
 
         exposed = exposure(data)
         trends = {row.item for row in exposed.item_trends if row.flagged}
-        tally["leak"] += len(trends & set(sim.leaked))
-        tally["leak_total"] += len(sim.leaked)
-        tally["trend_other"] += len(trends - set(sim.leaked))
+        t["leak"] += len(trends & set(sim.leaked))
+        t["leak_total"] += len(sim.leaked)
+        t["trend_other"] += len(trends - set(sim.leaked))
+        fdp["trend"] += len(trends - set(sim.leaked)) / max(len(trends), 1)
         gaps = {row.annotator for row in exposed.gaps if row.flagged}
-        tally["spotter"] += len(gaps & spotters)
-        tally["spotter_total"] += len(spotters)
-        tally["gap_weak"] += len(gaps & weak)
-        tally["gap_other"] += len(gaps - spotters - weak)
+        t["spotter"] += len(gaps & spotters)
+        t["spotter_total"] += len(spotters)
+        t["gap_weak"] += len(gaps & weak)
+        t["gap_other"] += len(gaps - spotters - weak)
+        fdp["gap"] += len(gaps - spotters - weak) / max(len(gaps), 1)
         repeat = exposed.repeat_trend.p_value
-        tally["repeat"] += repeat is not None and repeat <= exposed.alpha
+        t["repeat"] += repeat is not None and repeat <= exposed.alpha
 
-    t = tally
-    others = t["clean_total"] - t["spotter_total"]
+    honest = t["other_total"] - t["spotter_total"]
     print(f"{seeds} simulations with the default settings (seeds 0 to {seeds - 1})")
     print()
-    print("| planted fault | check | found | flagged without the fault |")
-    print("| --- | --- | --- | --- |")
-    print(f"| weak annotator | score, all answers | {t['weak']} of {t['weak_total']} "
-          f"| {t['clean']} of {t['clean_total']} annotators |")
-    print(f"| weak annotator | score --first-only | {t['weak_first']} of {t['weak_total']} "
-          f"| {t['clean_first']} of {t['clean_total']} annotators |")
+    print("| planted fault | check | found | flagged without the fault | mean false share |")
+    print("| --- | --- | --- | --- | --- |")
+    for key, name in (("all", "score, all answers"), ("first", "score --first-only")):
+        print(
+            f"| weak annotator | {name} | {t[f'weak_{key}']} of {t['weak_total']} "
+            f"| {t[f'other_{key}']} of {t['other_total']} annotators, {t[f'able_{key}']} of them "
+            f"with a drawn accuracy of {THRESHOLD} or more | {fdp[f'score_{key}'] / seeds:.3f} |"
+        )
     print(f"| wrong gold answer | score, verdict check gold | {t['wrong']} of {t['wrong_total']} "
-          f"| {t['suspect_other']} items |")
+          f"| {t['suspect_other']} items | - |")
     print(f"| leaked gold item | exposure, item trend | {t['leak']} of {t['leak_total']} "
-          f"| {t['trend_other']} items |")
+          f"| {t['trend_other']} items | {fdp['trend'] / seeds:.3f} |")
     print(f"| gold spotter | exposure, gold gap | {t['spotter']} of {t['spotter_total']} "
-          f"| {t['gap_other']} of {others} annotators (and {t['gap_weak']} of "
-          f"{t['weak_total']} weak ones) |")
-    print(f"| remembered repeats | exposure, repeat trend | {t['repeat']} of {seeds} runs | - |")
+          f"| {t['gap_other']} of {honest} other annotators, and {t['gap_weak']} of "
+          f"{t['weak_total']} weak ones | {fdp['gap'] / seeds:.3f} |")
+    print(f"| remembered repeats | exposure, repeat trend | {t['repeat']} of {seeds} runs "
+          "| - | - |")
 
 
 if __name__ == "__main__":

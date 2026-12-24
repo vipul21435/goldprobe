@@ -17,7 +17,7 @@ from pathlib import Path
 
 from . import __version__
 from .data import Columns, Dataset, load
-from .exposure import ExposureResult, exposure
+from .exposure import ExposureResult, Trend, exposure
 from .plan import find_plan
 from .report import Report, Table, interval, pvalue, rate
 from .score import ScoreResult, score
@@ -67,10 +67,15 @@ def _add_input(parser: argparse.ArgumentParser) -> None:
     )
     group = parser.add_argument_group("input")
     group.add_argument("--gold", metavar="FILE", help="separate file of gold answers")
-    group.add_argument("--annotator-col", default="annotator", metavar="NAME")
-    group.add_argument("--item-col", default="item", metavar="NAME")
-    group.add_argument("--label-col", default="label", metavar="NAME")
-    group.add_argument("--gold-col", default="gold", metavar="NAME")
+    group.add_argument("--annotator-col", default="annotator", metavar="NAME",
+                       help="field naming the annotator (default annotator)")
+    group.add_argument("--item-col", default="item", metavar="NAME",
+                       help="field naming the item (default item)")
+    group.add_argument("--label-col", default="label", metavar="NAME",
+                       help="field holding the answer given (default label)")
+    group.add_argument("--gold-col", default="gold", metavar="NAME",
+                       help="field holding the known answer, empty on ordinary items "
+                       "(default gold)")
     group.add_argument(
         "--order-col", metavar="NAME", help="sort rows by this field instead of file order"
     )
@@ -374,7 +379,7 @@ def _cmd_plan(args: argparse.Namespace) -> tuple[Report, int]:
 # exposure ---------------------------------------------------------------------------------
 
 
-def _trend_text(lead: str, trend, units: str) -> str:
+def _trend_text(lead: str, trend: Trend, units: str) -> str:
     if trend.z is None:
         return f"{lead}: no {units} with both a correct and a wrong answer, so no test."
     return (
@@ -580,7 +585,8 @@ def build_parser() -> argparse.ArgumentParser:
     _add_input(p)
     p.add_argument("--alpha", type=_open_rate, default=0.05,
                    help="level of the tests and of the false discovery rate (default 0.05)")
-    p.add_argument("--confidence", type=_open_rate, default=0.95)
+    p.add_argument("--confidence", type=_open_rate, default=0.95,
+                   help="level of the intervals in the showing table (default 0.95)")
     p.add_argument("--min-answers", type=_positive, default=6,
                    help="first-time answers a gold item needs for its own trend test (default 6)")
     p.add_argument("--min-others", type=_positive, default=2,
@@ -591,12 +597,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(run=_cmd_exposure)
 
     p = commands.add_parser("simulate", help="write seeded example judgements with planted faults")
-    p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--annotators", type=_positive, default=30)
-    p.add_argument("--gold-items", type=_positive, default=30)
-    p.add_argument("--ordinary-items", type=_positive, default=900)
-    p.add_argument("--items-per-annotator", type=_positive, default=240)
-    p.add_argument("--gold-rate", type=_closed_rate, default=0.2)
+    p.add_argument("--seed", type=int, default=0, help="seed of the random generator (default 0)")
+    p.add_argument("--annotators", type=_positive, default=30, help="default 30")
+    p.add_argument("--gold-items", type=_positive, default=30,
+                   help="size of the gold pool (default 30)")
+    p.add_argument("--ordinary-items", type=_positive, default=900,
+                   help="size of the pool of ordinary items (default 900)")
+    p.add_argument("--items-per-annotator", type=_positive, default=240,
+                   help="items each annotator labels (default 240)")
+    p.add_argument("--gold-rate", type=_closed_rate, default=0.2,
+                   help="chance that an item shown is a gold item (default 0.2)")
     p.add_argument("--weak", type=int, default=2, help="annotators with low accuracy")
     p.add_argument("--spotters", type=int, default=1,
                    help="annotators who are careful only on gold items")

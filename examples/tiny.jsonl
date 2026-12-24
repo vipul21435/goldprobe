@@ -1,0 +1,10 @@
+{"annotator": "ann", "item": "q17", "label": "spam", "gold": "spam"}
+{"annotator": "bob", "item": "q17", "label": "ham", "gold": "spam"}
+{"annotator": "cy", "item": "q17", "label": "spam", "gold": "spam"}
+{"annotator": "ann", "item": "m204", "label": "ham"}
+{"annotator": "bob", "item": "m204", "label": "ham"}
+{"annotator": "cy", "item": "m204", "label": "spam"}
+{"annotator": "ann", "item": "q03", "label": "ham", "gold": "ham"}
+{"annotator": "bob", "item": "q03", "label": "ham", "gold": "ham"}
+{"annotator": "cy", "item": "q03", "label": "ham", "gold": "ham"}
+{"annotator": "bob", "item": "q17", "label": "spam", "gold": "spam"}
