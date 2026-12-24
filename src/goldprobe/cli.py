@@ -96,6 +96,8 @@ def _dataset(args: argparse.Namespace) -> Dataset:
 def _skipped(dataset: Dataset) -> str | None:
     if not dataset.skipped:
         return None
+    if dataset.skipped == 1:
+        return "1 row with an empty label was left out."
     return f"{dataset.skipped} rows with an empty label were left out."
 
 
@@ -114,9 +116,7 @@ def _score_report(result: ScoreResult, dataset: Dataset, top_items: int) -> Repo
         report.add(note)
     if result.without_gold:
         report.add(
-            f"{len(result.without_gold)} annotators answered no gold item and are not scored: "
-            + ", ".join(result.without_gold)
-            + "."
+            "Answered no gold item and not scored: " + ", ".join(result.without_gold) + "."
         )
     bound = f"upper bound ({100 * (1 - result.fdr):g} %)"
     low = [row for row in result.annotators if row.p_value <= result.fdr or row.flagged]

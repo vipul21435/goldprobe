@@ -196,8 +196,9 @@ All three planted exposures show: repeated gold items are answered better the se
 leaked item g011 goes from 58 % to 100 % among first-time answers, and a24 is 92 % accurate on
 gold items while agreeing with colleagues on only 56 % of ordinary ones.
 
-Every command takes `--format json` or `--format markdown`, reads `-` as standard input, and can
-be run as `python -m goldprobe`. `goldprobe <command> --help` lists the options.
+`score`, `monitor`, `plan` and `exposure` take `--format json` or `--format markdown`, and the
+three that read a file accept `-` for standard input. `python -m goldprobe` works as well, and
+`goldprobe <command> --help` lists the options.
 
 ## How it works
 
@@ -450,8 +451,8 @@ and `load_gold`.
   the first solution.
 - The exposure checks trust the order of the rows. Honest learning on the job produces the same
   rising trends as memorising or leaking, and the checks cannot tell them apart. A leak that
-  happened before the first answer in the file leaves no trend. The per-item test has little
-  power with fewer than about 20 first-time answers.
+  happened before the first answer in the file leaves no trend. The per-item test needs many
+  first-time answers: with 23 per item on average it found the simulated leak in 72 % of runs.
 - The gold gap uses a normal approximation and treats the median gap as known. Agreement with
   the majority is a rough stand-in for accuracy, and it breaks down when most annotators are
   poor or when few ordinary items are shared between annotators.
@@ -474,6 +475,8 @@ and `load_gold`.
 - Y. Benjamini and Y. Hochberg, "Controlling the false discovery rate: a practical and powerful
   approach to multiple testing", Journal of the Royal Statistical Society, Series B 57(1), 1995,
   289-300.
+- Y. Benjamini and D. Yekutieli, "The control of the false discovery rate in multiple testing
+  under dependency", Annals of Statistics 29(4), 2001, 1165-1188 (positive dependence).
 - A. Wald, "Sequential tests of statistical hypotheses", Annals of Mathematical Statistics
   16(2), 1945, 117-186.
 - H. B. Mann and D. R. Whitney, "On a test of whether one of two random variables is

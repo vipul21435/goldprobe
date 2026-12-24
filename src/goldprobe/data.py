@@ -49,7 +49,7 @@ class Dataset:
     gold: dict[str, str]
     skipped: int = 0
     source: str = "<rows>"
-    _first: set[int] = field(default_factory=set, repr=False)
+    _first: set[int] = field(default_factory=set, init=False, repr=False)
 
     def __post_init__(self) -> None:
         seen: set[tuple[str, str]] = set()

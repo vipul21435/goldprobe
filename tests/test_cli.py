@@ -89,9 +89,9 @@ def test_score_notes_pooled_fit_single_annotator_and_skipped_rows(tmp_path, caps
     path.write_text("\n".join(rows) + "\n")
     code, text, _ = run(capsys, "score", path)
     assert code == 0
-    assert "1 rows with an empty label were left out." in text
+    assert "1 row with an empty label was left out." in text
     assert text.rstrip().splitlines()[-1].startswith("ann ")
-    assert "1 annotators answered no gold item and are not scored: zed." in text
+    assert "Answered no gold item and not scored: zed." in text
     assert "Shrinkage needs at least two annotators" in text
     rows += [f"bob,g{i},A,A" for i in range(9)] + ["bob,g9,B,A"]
     path.write_text("\n".join(rows) + "\n")
@@ -262,11 +262,11 @@ def test_bundled_examples_match_the_simulator_and_load(tmp_path, capsys):
 
 def test_skipped_rows_are_mentioned_by_monitor_and_exposure(tmp_path, capsys):
     path = tmp_path / "gaps.csv"
-    rows = ["annotator,item,label,gold", "ann,g1,A,A", "ann,g2,,A", "bob,g1,B,A"]
+    rows = ["annotator,item,label,gold", "ann,g1,A,A", "ann,g2,,A", "bob,g1,B,A", "bob,g2,,A"]
     path.write_text("\n".join(rows) + "\n")
     for command in (["monitor", path, "--p0", 0.9, "--p1", 0.6], ["exposure", path]):
         code, text, _ = run(capsys, *command)
-        assert code == 0 and "1 rows with an empty label were left out." in text
+        assert code == 0 and "2 rows with an empty label were left out." in text
 
 
 def test_plan_table_leaves_out_powers_beyond_the_limit(capsys):
