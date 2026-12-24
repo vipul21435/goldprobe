@@ -58,6 +58,12 @@ def test_fit_matches_a_scipy_optimiser(seed, alpha, beta):
     assert fit.annotators == 40
 
 
+def test_reported_loglik_is_the_full_likelihood_at_the_fit():
+    counts = draw_counts(9, 25, 10.0, 2.0) * 2  # repeated pairs are grouped in the search
+    fit = fit_beta_binomial(counts)
+    assert fit.loglik == pytest.approx(beta_binomial_loglik(counts, fit.alpha, fit.beta), abs=1e-8)
+
+
 def test_fit_recovers_the_generating_prior_roughly():
     counts = draw_counts(11, 400, 18.0, 2.0, low=40, high=120)
     fit = fit_beta_binomial(counts)

@@ -110,6 +110,19 @@ def test_poisson_binomial_with_equal_chances_is_binomial(n, p, data):
 def test_poisson_binomial_rejects_bad_probability():
     with pytest.raises(ValueError):
         poisson_binomial_cdf(1, [0.5, 1.2])
+    with pytest.raises(ValueError):
+        poisson_binomial_cdf(-1, [1.2])
+
+
+def test_poisson_binomial_normal_approximation_for_long_sums():
+    probs = [0.6 + 0.35 * ((i * 37) % 100) / 100 for i in range(1500)]
+    mean = sum(probs)
+    for k in (int(mean) - 40, int(mean) - 10, int(mean), int(mean) + 25):
+        exact = poisson_binomial_cdf(k, probs, exact_up_to=2000)
+        assert poisson_binomial_cdf(k, probs) == pytest.approx(exact, abs=0.004)
+    assert poisson_binomial_cdf(1500, probs) == 1.0
+    assert poisson_binomial_cdf(3, [1.0] * 1200) == 0.0
+    assert poisson_binomial_cdf(1199, [1.0] * 1199 + [0.0]) == 1.0
 
 
 def test_rank_sum_against_enumeration():

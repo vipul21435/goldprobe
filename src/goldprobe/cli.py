@@ -113,34 +113,6 @@ def _score_report(result: ScoreResult, dataset: Dataset, top_items: int) -> Repo
             + ", ".join(result.without_gold)
             + "."
         )
-    level = f"{100 * result.confidence:g} %"
-    report.add(
-        Table(
-            ["annotator", "gold", "correct", "raw", "Clopper-Pearson", "Jeffreys", "shrunk",
-             "shrunk interval", "own weight"],
-            [
-                [row.annotator, row.n, row.correct, rate(row.accuracy),
-                 interval(row.clopper_pearson), interval(row.jeffreys), rate(row.shrunk),
-                 interval(row.shrunk_interval), rate(row.weight, 2)]
-                for row in result.annotators
-            ],
-            title=f"Accuracy on gold items ({level} intervals)",
-        )
-    )
-    fit = result.fit
-    if fit is None:
-        report.add("Shrinkage needs at least two annotators; only raw estimates are shown.")
-    elif fit.pooled:
-        report.add(
-            "Shrinkage: the annotators differ no more than binomial noise explains, so every "
-            f"shrunk estimate is the pooled accuracy {rate(fit.mean)}."
-        )
-    else:
-        report.add(
-            f"Shrinkage prior fitted by maximum likelihood: Beta({fit.alpha:.2f}, {fit.beta:.2f}), "
-            f"mean {rate(fit.mean)}, worth {fit.strength:.1f} answers."
-        )
-
     bound = f"upper bound ({100 * (1 - result.fdr):g} %)"
     low = [row for row in result.annotators if row.p_value <= result.fdr or row.flagged]
     if low:
@@ -186,6 +158,33 @@ def _score_report(result: ScoreResult, dataset: Dataset, top_items: int) -> Repo
             + ", ".join(row.item for row in suspects)
             + ": check the gold answer."
         )
+    fit = result.fit
+    if fit is None:
+        report.add("Shrinkage needs at least two annotators; only raw estimates are shown.")
+    elif fit.pooled:
+        report.add(
+            "Shrinkage: the annotators differ no more than binomial noise explains, so every "
+            f"shrunk estimate is the pooled accuracy {rate(fit.mean)}."
+        )
+    else:
+        report.add(
+            f"Shrinkage prior fitted by maximum likelihood: Beta({fit.alpha:.2f}, {fit.beta:.2f}), "
+            f"mean {rate(fit.mean)}, worth {fit.strength:.1f} answers."
+        )
+    level = f"{100 * result.confidence:g} %"
+    report.add(
+        Table(
+            ["annotator", "gold", "correct", "raw", "Clopper-Pearson", "Jeffreys", "shrunk",
+             "shrunk interval", "own weight"],
+            [
+                [row.annotator, row.n, row.correct, rate(row.accuracy),
+                 interval(row.clopper_pearson), interval(row.jeffreys), rate(row.shrunk),
+                 interval(row.shrunk_interval), rate(row.weight, 2)]
+                for row in result.annotators
+            ],
+            title=f"Accuracy on gold items ({level} intervals)",
+        )
+    )
     return report
 
 
@@ -271,6 +270,14 @@ def _cmd_monitor(args: argparse.Namespace) -> tuple[Report, int]:
     report.add(_describe_test(test, args.max_items))
     if note := _skipped(dataset):
         report.add(note)
+    report.add(table)
+    tally = {key: sum(run.decision == key for run in runs.values())
+             for key in ("fail", "undecided", "pass")}
+    report.add(
+        f"{len(runs)} annotators: {tally['fail']} fail, {tally['undecided']} undecided, "
+        f"{tally['pass']} pass."
+    )
+    rank = {"fail": 0, "undecided": 1, "pass": 2}
     report.add(
         Table(
             ["annotator", "decision", "after gold items", "wrong by then", "gold seen",
@@ -279,17 +286,11 @@ def _cmd_monitor(args: argparse.Namespace) -> tuple[Report, int]:
                 [name, run.decision, run.items, run.wrong, run.seen, f"{run.llr:.3f}",
                  run.to_pass if run.to_pass is not None else "-",
                  run.to_fail if run.to_fail is not None else "-"]
-                for name, run in runs.items()
+                for name, run in sorted(runs.items(), key=lambda kv: (rank[kv[1].decision], kv[0]))
             ],
             title="Decision per annotator",
         )
     )
-    tally = {key: sum(run.decision == key for run in runs.values())
-             for key in ("pass", "fail", "undecided")}
-    report.add(
-        f"{tally['pass']} pass, {tally['fail']} fail, {tally['undecided']} undecided."
-    )
-    report.add(table)
     return report, 1 if tally["fail"] else 0
 
 
@@ -391,6 +392,10 @@ def _exposure_report(result: ExposureResult, dataset: Dataset, top_items: int) -
             "findings": result.findings,
         }
     )
+    if result.findings:
+        report.add("Findings: " + ", ".join(result.findings) + ".")
+    else:
+        report.add(f"No sign of exposure at level {result.alpha:g}.")
     if note := _skipped(dataset):
         report.add(note)
     report.add(
@@ -449,10 +454,6 @@ def _exposure_report(result: ExposureResult, dataset: Dataset, top_items: int) -
             "Gold gap: fewer than three annotators have both gold answers and ordinary items "
             "shared with others, so no comparison."
         )
-    if result.findings:
-        report.add("Findings: " + ", ".join(result.findings) + ".")
-    else:
-        report.add(f"No sign of exposure at level {result.alpha:g}.")
     return report
 
 

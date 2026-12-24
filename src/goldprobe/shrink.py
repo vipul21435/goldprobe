@@ -9,6 +9,7 @@ posterior is Beta(alpha + correct, beta + n - correct).
 from __future__ import annotations
 
 import math
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -173,9 +174,18 @@ def fit_beta_binomial(counts: Sequence[tuple[int, int]]) -> BetaBinomialFit:
     between = max(spread - noise, 1e-6)
     guess = _clip(pooled * (1.0 - pooled) / between - 1.0, 0.5, 1e4)
 
+    # The search works on distinct (correct, n) pairs and leaves out the binomial
+    # coefficients, which do not depend on the parameters.
+    distinct = Counter(counts)
+    constant = sum(_log_choose(n, correct) for correct, n in counts)
+
     def negative(theta: list[float]) -> float:
         alpha, beta = _unpack(theta)
-        return -beta_binomial_loglik(counts, alpha, beta)
+        base = log_beta(alpha, beta)
+        return -sum(
+            times * (log_beta(correct + alpha, n - correct + beta) - base)
+            for (correct, n), times in distinct.items()
+        )
 
     logit = math.log(pooled / (1.0 - pooled))
     best_theta: list[float] | None = None
@@ -187,7 +197,7 @@ def fit_beta_binomial(counts: Sequence[tuple[int, int]]) -> BetaBinomialFit:
     assert best_theta is not None
     best_theta, best_value = nelder_mead(negative, best_theta, step=0.05)
     alpha, beta = _unpack(best_theta)
-    loglik = -best_value
+    loglik = constant - best_value
 
     limit = _binomial_loglik(counts, total_correct / total)
     if limit >= loglik - 1e-7 or alpha + beta >= 0.5 * _MAX_STRENGTH:

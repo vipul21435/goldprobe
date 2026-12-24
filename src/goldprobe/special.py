@@ -116,14 +116,29 @@ def norm_sf(z: float) -> float:
     return 0.5 * math.erfc(z / math.sqrt(2.0))
 
 
-def poisson_binomial_cdf(k: int, probabilities: Sequence[float]) -> float:
-    """P(S <= k) where S is a sum of independent Bernoulli trials with the given probabilities."""
-    if k < 0:
-        return 0.0
-    dist = [1.0]
+def poisson_binomial_cdf(
+    k: int, probabilities: Sequence[float], exact_up_to: int = 1000
+) -> float:
+    """P(S <= k) where S is a sum of independent Bernoulli trials with the given probabilities.
+
+    Exact by convolution for up to ``exact_up_to`` trials; beyond that the
+    normal approximation with a continuity correction.
+    """
     for p in probabilities:
         if not 0.0 <= p <= 1.0:
             raise ValueError(f"a probability must lie between 0 and 1, got {p}")
+    if k < 0:
+        return 0.0
+    if k >= len(probabilities):
+        return 1.0
+    if len(probabilities) > exact_up_to:
+        mean = sum(probabilities)
+        variance = sum(p * (1.0 - p) for p in probabilities)
+        if variance <= 0.0:
+            return 1.0 if k >= mean else 0.0
+        return norm_sf((mean - k - 0.5) / math.sqrt(variance))
+    dist = [1.0]
+    for p in probabilities:
         grown = [0.0] * (len(dist) + 1)
         for count, mass in enumerate(dist):
             grown[count] += mass * (1.0 - p)

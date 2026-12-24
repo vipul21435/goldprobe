@@ -89,6 +89,7 @@ def test_score_notes_pooled_fit_single_annotator_and_skipped_rows(tmp_path, caps
     code, text, _ = run(capsys, "score", path)
     assert code == 0
     assert "1 rows with an empty label were left out." in text
+    assert text.rstrip().splitlines()[-1].startswith("ann ")
     assert "1 annotators answered no gold item and are not scored: zed." in text
     assert "Shrinkage needs at least two annotators" in text
     rows += [f"bob,g{i},A,A" for i in range(9)] + ["bob,g9,B,A"]
@@ -101,7 +102,12 @@ def test_monitor_decisions_and_operating_characteristic(simulated, capsys):
     code, text, _ = run(capsys, "monitor", simulated, "--p0", 0.9, "--p1", 0.75)
     assert code == 1
     assert "17 correct in a row pass and 4 wrong in a row fail" in text
-    assert "Decision per annotator" in text and "Exact operating characteristic" in text
+    assert text.index("Exact operating characteristic") < text.index("Decision per annotator")
+    table = text.split("Decision per annotator")[1].splitlines()[3:]
+    decisions = [line.split()[1] for line in table]
+    order = ["fail", "undecided", "pass"]
+    assert len(decisions) == 30 and decisions[0] == "fail"
+    assert decisions == sorted(decisions, key=order.index)
     assert "P(undecided)" not in text
     code, text, _ = run(capsys, "monitor", simulated, "--p0", 0.9, "--p1", 0.75, "--format",
                         "json", "--rates", "0.75,0.9", "--max-items", 20)
@@ -119,7 +125,7 @@ def test_monitor_truncated_text_and_pass_only(clean, capsys):
                         "--first-only", "--format", "markdown")
     assert code == 0
     assert "Truncated: no decision after 30 gold items" in text
-    assert "P(undecided)" in text and "30 pass, 0 fail, 0 undecided." in text
+    assert "P(undecided)" in text and "30 annotators: 0 fail, 0 undecided, 30 pass." in text
 
 
 def test_plan_text_json_and_workload(capsys):
@@ -151,7 +157,7 @@ def test_exposure_findings(simulated, capsys):
     assert code == 1
     assert "Accuracy by the number of times the annotator has been shown the gold item" in text
     assert "Repeat trend within annotator and item: z = " in text
-    assert "Findings: repeat trend, " in text and "annotator a24" in text
+    assert text.startswith("Findings: repeat trend, item g011, annotator a24.")
     code, text, _ = run(capsys, "exposure", simulated, "--format", "json")
     payload = json.loads(text)
     assert code == 1 and "annotator a24" in payload["findings"]
@@ -169,7 +175,7 @@ def test_exposure_without_enough_data(tmp_path, capsys):
     assert "No gold item has enough first-time answers for a trend test." in text
     assert "no annotator-item pairs with both a correct and a wrong answer" in text
     assert "fewer than three annotators" in text
-    assert "No sign of exposure at level 0.05." in text
+    assert text.startswith("No sign of exposure at level 0.05.")
 
 
 def test_input_options(tmp_path, capsys):
