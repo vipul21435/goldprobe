@@ -236,7 +236,7 @@ m p(j) / j is printed as "q (BH)". Flags rest on the exact test and never on the
 **Gold items.** For each gold item the expected number of correct answers is the sum, over the
 answers it received, of that annotator's shrunk accuracy on the other gold items,
 (a + k - x) / (a + b + n - r), where r and x are the annotator's answers and correct answers on
-this item. The p-value is the exact probability of this few correct answers for a sum of
+this item (with a single annotator there is no fitted prior and a = b = 1/2). The p-value is the exact probability of this few correct answers for a sum of
 independent trials with those chances (computed by convolution), corrected across items by
 Benjamini-Hochberg. The verdict follows this table:
 
